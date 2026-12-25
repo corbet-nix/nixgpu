@@ -309,7 +309,7 @@ A NixOS host with a single AMD card:
 
 ```nix
 {
-  inputs.nixgpu.url = "git+https://git.corbet.ch/corbet-nix/nixgpu-corbet-ch.git";
+  inputs.nixgpu.url = "git+https://git.corbet.ch/corbet-nix/nixgpu.git";
 
   outputs = { self, nixpkgs, nixgpu, ... }: {
     nixosConfigurations.host-a = nixpkgs.lib.nixosSystem {
