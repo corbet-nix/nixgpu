@@ -51,61 +51,11 @@ let
   cfg = config.nixgpu.evdi;
 
   # `pkgs` is only forced when the opt-in is enabled; the default evaluation (and
-  # consumers that pass no `pkgs` at all) must not require it.
-  carry =
-    if cfg.dkmsHotUnplugPatch.enable then
-      import ../../lib/evdi-hot-unplug.nix { inherit pkgs; }
-    else
-      { patches = [ ]; };
-
-  patchSource = pkgs.writeShellScript "nixgpu-evdi-hot-unplug-patch-source" ''
-    set -u
-    PATH=/usr/bin:${
-      lib.makeBinPath [
-        pkgs.coreutils
-        pkgs.gnupatch
-        pkgs.gnugrep
-      ]
-    }
-    rc=0
-    for src in /usr/src/evdi-*; do
-      f=$src/evdi_platform_drv.c
-      [ -e "$f" ] || continue
-      grep -q USB_DEVICE_REMOVE "$f" && continue
-      for p in ${lib.concatStringsSep " " carry.patches}; do
-        patch -d "$src" -p2 -N --no-backup-if-mismatch < "$p" || { echo "evdi carry does not apply to $src" >&2; rc=1; break; }
-      done
-    done
-    exit $rc
-  '';
-
-  ensure = pkgs.writeShellScript "nixgpu-evdi-dkms-ensure" ''
-    set -u
-    PATH=/usr/bin:${
-      lib.makeBinPath [
-        pkgs.coreutils
-        pkgs.gnugrep
-      ]
-    }
-    rc=0
-    ${patchSource} || exit 1
-    for src in /usr/src/evdi-*; do
-      [ -e "$src/dkms.conf" ] || continue
-      ver=''${src##*/evdi-}
-      dkms status -m evdi -v "$ver" | grep -q . || dkms add -m evdi -v "$ver" || { rc=1; continue; }
-      for dir in /usr/lib/modules/*; do
-        kver=''${dir##*/}
-        [ -e "$dir/build/Makefile" ] || continue
-        built=/var/lib/dkms/evdi/$ver/$kver/x86_64/module/evdi.ko.zst
-        [ "$built" -nt "$src/evdi_platform_drv.c" ] && dkms status -m evdi -v "$ver" -k "$kver" | grep -q installed && continue
-        if dkms build --force -m evdi -v "$ver" -k "$kver" && dkms install --force -m evdi -v "$ver" -k "$kver"; then :
-        else echo "BUILD FAILED for $kver: evdi $ver does not build; other kernels are untouched" >&2; rc=1; fi
-      done
-    done
-    sel=$(modinfo -F filename evdi 2>/dev/null || true)
-    case "$sel" in */updates/dkms/*) ;; *) echo "CHECK FAILED: depmod selects '$sel' for evdi" >&2; rc=1 ;; esac
-    exit $rc
-  '';
+  # consumers that pass no `pkgs` at all) must not require it. Both scripts live with the carried
+  # commits, so every consumer patches the source the same way.
+  carry = import ../../lib/evdi-hot-unplug.nix { inherit pkgs; };
+  patchSource = carry.patchSource { };
+  ensure = carry.ensure { };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -145,7 +95,7 @@ in
           Target = usr/src/evdi-*/dkms.conf
 
           [Action]
-          Description = Apply the evdi hot-unplug fix (PR #581) to the DKMS source
+          Description = Apply the carried evdi commits to the DKMS source
           When = PostTransaction
           Exec = ${patchSource}
         '';

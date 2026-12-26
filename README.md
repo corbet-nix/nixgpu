@@ -39,7 +39,7 @@ other.
 | `nixosModules` | `stableDevicePaths`, `conductor`, `toolchain`, `evdi`, `displaylink`, `default` (= `stableDevicePaths`) | NixOS modules. |
 | `systemManagerModules` | `toolchain`, `stableDevicePaths`, `evdi`, `displaylink`, `default` (= `toolchain`) | system-manager modules for a non-NixOS (Arch/CachyOS) host. |
 | `homeManagerModules` | `stableDevicePaths`, `conductorTray`, `default` (= `stableDevicePaths`) | Options-only device-inventory projection; it renders no udev rules. `conductorTray` provides the cdct-tray session service. |
-| `lib` | `evdiHotUnplug`, `cdctImage` | `evdiHotUnplug`: function `{ pkgs }: { patches; apply; }` carrying the evdi v1.15.0 USB-removal correction. `cdctImage`: function `{ pkgs, cdct ?, name ? "cdct", tag ? cdct.version }` building a minimal layered OCI image of the static `cdct` binary (Entrypoint `/bin/cdct`). |
+| `lib` | `evdiHotUnplug`, `cdctImage` | `evdiHotUnplug`: function `{ pkgs }: { patches; apply; }` carrying upstream evdi commits no release holds yet: the USB-removal correction (PR #581) and the Linux 7.4 build fix; `apply kernel package` adds what that kernel needs (the 7.4 commits only from 7.4 on); `patchSource` and `ensure` are the DKMS scripts and apply all. `cdctImage`: function `{ pkgs, cdct ?, name ? "cdct", tag ? cdct.version }` building a minimal layered OCI image of the static `cdct` binary (Entrypoint `/bin/cdct`). |
 | `packages.<system>` | `cdct` and `cdct-tray` | The conductor daemon/CLI (one static binary) and its tray client (a glibc build), the released files of the cdct repository, fetched by version and checksum. |
 | `checks.<system>` | see [Checks and tests](#checks-and-tests) | Evaluation and source-level checks. |
 | `formatter.<system>` | — | `nixfmt-rfc-style`. |
@@ -196,7 +196,7 @@ assertions but writes no udev rules.
 | `nixgpu.evdi.deviceCount` | int 1–16 | `1` | Number of evdi devices pre-created at module load. |
 | `nixgpu.evdi.package` | null or package | `null` (uses `config.boot.kernelPackages.evdi`) | evdi package built against this kernel; NixOS plane only. |
 | `nixgpu.evdi.archPackage` | null or str | `"evdi-dkms"` | pacman/AUR package appended to `nixarch.packages.aur`; Arch plane only. |
-| `nixgpu.evdi.dkmsHotUnplugPatch.enable` | bool | `false` | Arch plane only: patch `/usr/src/evdi-*` with `lib.evdiHotUnplug` (PR #581) via a pacman hook and a DKMS rebuild oneshot. |
+| `nixgpu.evdi.dkmsHotUnplugPatch.enable` | bool | `false` | Arch plane only: patch `/usr/src/evdi-*` with `lib.evdiHotUnplug` (all carried commits) via a pacman hook and a DKMS rebuild oneshot. |
 | `nixgpu.evdi.dkmsHotUnplugPatch.serviceName` | str (unit name) | `"nixgpu-evdi-dkms"` | Oneshot service name (without `.service`) for DKMS patching and rebuild. |
 | `nixgpu.evdi.dkmsHotUnplugPatch.timeoutStartSec` | str | `"30min"` | `TimeoutStartSec` for the DKMS rebuild oneshot service. |
 
@@ -455,7 +455,7 @@ manual `heavy` job selects `all-systems`.
 | `all-modules-render` | Renders all five `nixidyModules` through `nixidy.lib.mkEnv` using `examples/all/values.nix`, producing `environmentPackage`. |
 | `stable-device-paths` | Evaluates `modules/stable-device-paths/options.nix`: field guards and per-bus requirements, the derived `vendors` map, generated udev rules, and the same-vendor/same-driver ambiguity refusals. |
 | `evdi` | Evaluates both the NixOS and system-manager planes of `nixgpu.evdi` against stub host options and asserts the exact generated text. |
-| `evdi-hot-unplug` | Applies the two carried PR #581 patches to the evdi v1.15.0 source (`-p1`) and the v1.15.1 source in the `-p2` DKMS layout, and greps the patched source for the expected removal and device-destruction code. |
+| `evdi-hot-unplug` | Applies the carried commits to the evdi v1.15.0 and v1.15.1 trees (`-p1`) and the v1.15.1 DKMS layout (`-p2`), greps the result, and runs the two DKMS scripts against fixtures: missing commits only, all or nothing, rebuild on any newer source file, kernel checks. |
 | `displaylink` | Evaluates both planes against stub host options, passing the same `probeFact` the flake passes to the module, and asserts the generated dependency and unit text. |
 | `conductor` | Evaluates `modules/conductor/` against stub host options and reads the rendered config, inventory, unit settings and assertions, including the socket-activated doors and their refusals. |
 | `conductor-tray` | Evaluates `modules/conductor-tray/` against stub nixdesktop.session.services, checking default package wiring, custom overrides, and assertion on empty endpoint. |

@@ -193,7 +193,7 @@ in
     dkmsHotUnplugPatch = {
       enable = lib.mkEnableOption ''
         Arch/CachyOS plane only: patch `/usr/src/evdi-*` in place with `lib.evdiHotUnplug`
-        (DisplayLink PR #581) via a pacman hook ordered before `70-dkms-install` and a
+        (DisplayLink PR #581 and the Linux 7.4 build commits) via a pacman hook ordered before `70-dkms-install` and a
         system-manager oneshot service that rebuilds installed DKMS kernels and checks that
         `modinfo -F filename evdi` resolves to the DKMS build
       '';
